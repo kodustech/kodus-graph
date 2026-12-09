@@ -48,7 +48,7 @@ This runs typecheck + lint + tests. All three must pass before submitting a PR.
 
 See [AGENTS.md](AGENTS.md) for detailed coding standards. Key points:
 
-- **Formatting:** Biome with 4-space indent, single quotes, always semicolons
+- **Formatting:** oxfmt with 4-space indent, single quotes, always semicolons
 - **Block statements:** Always use `{}` for `if`, `for`, `while` — no single-line bodies
 - **Tests:** Every new feature needs tests. Test files mirror the `src/` structure
 - **Types:** Use `interface` over `type` for object shapes. Use `import type` for type-only imports

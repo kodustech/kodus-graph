@@ -15,11 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   order, so the graph is unchanged. On the kodus-ai monorepo (5,339 files) the
   parse went from 337 s to 135 s at `--max-memory 512`, with an identical graph
   (59,557 nodes, 140,024 edges).
+- **Lint and format with oxlint and oxfmt** instead of Biome. `bun run lint`
+  now runs `oxlint --deny-warnings` and `oxfmt --check`; unused imports and
+  variables both fail it.
+- **Bun 1.4.5**, pinned in `.bun-version` and read by CI (it was `latest`).
+- `bun test` runs with `--parallel` (31 s to 11 s on 1,420 tests).
+- Standalone binaries are built with `--bytecode`: about 0.26 s to 0.07 s per
+  invocation, 3.5% larger.
 
 ### Added
 
 - A one-time warning when the memory cap keeps shrinking the batch size,
   suggesting a higher `--max-memory`.
+- A `CI` workflow that runs `bun run check` on pull requests and pushes to
+  `main`. Only the publish workflow ran it before.
 
 ## [0.3.3] — 2026-10-23
 

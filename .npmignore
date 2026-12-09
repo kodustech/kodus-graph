@@ -1,6 +1,7 @@
 tests/
 docs/
-biome.json
+.oxlintrc.json
+.oxfmtrc.json
 tsconfig.json
 *.db
 .env

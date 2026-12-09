@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { Lang, parseAsync } from '@ast-grep/napi';
 import type { ExportRules } from '../../src/languages/shared';
 import { extractDecorators, extractThrows, isAsync, isExported } from '../../src/languages/shared';
+// Registers the dynamic ast-grep languages. Without it this file only passes when another one ran first.
+import '../../src/parser/languages';
 
 describe('isExported', () => {
     it('should detect export keyword via parent node', async () => {

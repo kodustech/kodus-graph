@@ -1,0 +1,17 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript"],
+    "categories": {
+        "correctness": "error"
+    },
+    "rules": {
+        "curly": ["error", "all"],
+        "no-unused-vars": [
+            "warn",
+            { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }
+        ],
+        "typescript/no-explicit-any": "off",
+        "typescript/no-non-null-assertion": "off"
+    },
+    "ignorePatterns": ["tests/fixtures/**", "dist/**", "node_modules/**"]
+}

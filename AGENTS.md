@@ -52,7 +52,7 @@ judge the link rather than trust a bare number.
 - **Runtime:** Bun >= 1.3.0
 - **Language:** TypeScript (strict mode)
 - **Test runner:** bun:test
-- **Linter/Formatter:** Biome
+- **Linter/Formatter:** oxlint + oxfmt
 - **CLI framework:** Commander.js
 - **AST engine:** ast-grep/napi
 - **Schema validation:** Zod
@@ -168,7 +168,7 @@ tests/fixtures/         # Sample files per language (follow language naming conv
 - Use `import type` for type-only imports
 - Prefer `interface` over `type` for object shapes
 
-### Formatting (Biome)
+### Formatting (oxfmt)
 
 - **Indent:** 4 spaces
 - **Quotes:** single quotes
