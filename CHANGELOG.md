@@ -5,6 +5,23 @@ All notable changes to kodus-graph are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Lint and format with oxlint and oxfmt** instead of Biome. `bun run lint`
+  now runs `oxlint --deny-warnings` and `oxfmt --check`; unused imports and
+  variables both fail it.
+- **Bun 1.4.5**, pinned in `.bun-version` and read by CI (it was `latest`).
+- `bun test` runs with `--parallel` (31 s to 11 s on 1,420 tests).
+- Standalone binaries are built with `--bytecode`: about 0.26 s to 0.07 s per
+  invocation, 3.5% larger.
+
+### Added
+
+- A `CI` workflow that runs `bun run check` on pull requests and pushes to
+  `main`. Only the publish workflow ran it before.
+
 ## [0.3.3] — 2026-10-23
 
 ### Added

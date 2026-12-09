@@ -79,7 +79,7 @@ export async function parseBatch(
     let idleBatches = 0;
     const maxMemBytes = (options?.maxMemoryMB ?? 768) * 1024 * 1024;
 
-    for (let i = 0; i < files.length; ) {
+    for (let i = 0; i < files.length;) {
         const batch = files.slice(i, i + batchSize);
         // Advance by what this batch actually covers. `batchSize` is resized
         // below after the batch runs; advancing by the new value skipped files
