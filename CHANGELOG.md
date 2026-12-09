@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`parse` overlaps parsing with extraction.** While one batch is extracted on
+  the JS thread, the next one is already parsing on ast-grep's thread pool, so
+  neither side waits for the other. Extraction still walks files in input
+  order, so the graph is unchanged. On the kodus-ai monorepo (5,339 files) the
+  parse went from 337 s to 135 s at `--max-memory 512`, with an identical graph
+  (59,557 nodes, 140,024 edges).
 - **Lint and format with oxlint and oxfmt** instead of Biome. `bun run lint`
   now runs `oxlint --deny-warnings` and `oxfmt --check`; unused imports and
   variables both fail it.
@@ -19,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A one-time warning when the memory cap keeps shrinking the batch size,
+  suggesting a higher `--max-memory`.
 - A `CI` workflow that runs `bun run check` on pull requests and pushes to
   `main`. Only the publish workflow ran it before.
 

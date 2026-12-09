@@ -12,6 +12,8 @@ import { getLanguage } from './languages';
 const INITIAL_BATCH = 50;
 const MEMORY_THRESHOLD_RATIO = 0.7;
 const GROW_AFTER_IDLE_BATCHES = 3;
+// Shrinks before we tell the user the cap is too tight for this repository.
+const SHRINKS_BEFORE_HINT = 4;
 
 export type BatchAction = 'shrink' | 'grow' | 'hold';
 
@@ -77,20 +79,15 @@ export async function parseBatch(
     let extractErrors = 0;
     let batchSize = INITIAL_BATCH;
     let idleBatches = 0;
+    let shrinks = 0;
     const maxMemBytes = (options?.maxMemoryMB ?? 768) * 1024 * 1024;
 
-    for (let i = 0; i < files.length;) {
-        const batch = files.slice(i, i + batchSize);
-        // Advance by what this batch actually covers. `batchSize` is resized
-        // below after the batch runs; advancing by the new value skipped files
-        // on a grow and re-read them on a shrink.
-        i += batch.length;
-
-        // Parse the batch concurrently, but extract in input order. Extraction
-        // fills the symbol table, and the resolver breaks ties between
-        // same-named candidates by insertion order — extracting in completion
-        // order made those edges differ from one run to the next.
-        const parsed = await Promise.all(
+    // Parse is native (ast-grep thread pool) and extraction is JS on one thread.
+    // Run them as a pipeline: while this batch is being extracted, the next one
+    // is already parsing, so neither side sits idle. Extraction still walks the
+    // files in input order, so the output stays deterministic.
+    const parseFiles = (batch: string[]) =>
+        Promise.all(
             batch.map(async (filePath): Promise<{ filePath: string; lang: string; root: SgRoot } | null> => {
                 const lang = getLanguage(extname(filePath));
                 if (!lang) {
@@ -115,6 +112,25 @@ export async function parseBatch(
                 }
             }),
         );
+
+    // Advance by what a batch actually covers. `batchSize` is resized after a
+    // batch runs; advancing by the new value skipped files on a grow and
+    // re-read them on a shrink.
+    let cursor = 0;
+    const takeBatch = (): string[] => {
+        const batch = files.slice(cursor, cursor + batchSize);
+        cursor += batch.length;
+        return batch;
+    };
+
+    const pendingBatch = takeBatch();
+    let pending: ReturnType<typeof parseFiles> | null = pendingBatch.length > 0 ? parseFiles(pendingBatch) : null;
+
+    while (pending) {
+        const parsed = await pending;
+
+        const nextBatch = takeBatch();
+        pending = nextBatch.length > 0 ? parseFiles(nextBatch) : null;
 
         for (const entry of parsed) {
             if (!entry) {
@@ -189,6 +205,13 @@ export async function parseBatch(
                 oldBatchSize: oldBatch,
                 newBatchSize: batchSize,
             });
+            shrinks++;
+            if (shrinks === SHRINKS_BEFORE_HINT) {
+                log.warn('Memory cap keeps shrinking batches; parsing runs slower than it needs to', {
+                    hint: 'raise --max-memory (for example 2048) if the machine has the memory to spare',
+                    maxMB: Math.round(maxMemBytes / 1024 / 1024),
+                });
+            }
             // Yield + optional GC only when we actually shrank. Lets the
             // runtime reclaim freed references before the next (smaller) wave.
             await new Promise<void>((resolve) => setImmediate(resolve));
