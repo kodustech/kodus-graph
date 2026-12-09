@@ -20,6 +20,8 @@ import '../../src/languages/dart';
 import '../../src/languages/scala';
 import '../../src/languages/c';
 import '../../src/languages/elixir';
+// Registers the dynamic ast-grep languages. Without it this file only passes when another one ran first.
+import '../../src/parser/languages';
 
 const FIXTURES = join(import.meta.dir, '..', 'fixtures');
 
