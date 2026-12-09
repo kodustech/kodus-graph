@@ -5,6 +5,22 @@ All notable changes to kodus-graph are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **`parse` overlaps parsing with extraction.** While one batch is extracted on
+  the JS thread, the next one is already parsing on ast-grep's thread pool, so
+  neither side waits for the other. Extraction still walks files in input
+  order, so the graph is unchanged. On the kodus-ai monorepo (5,339 files) the
+  parse went from 337 s to 135 s at `--max-memory 512`, with an identical graph
+  (59,557 nodes, 140,024 edges).
+
+### Added
+
+- A one-time warning when the memory cap keeps shrinking the batch size,
+  suggesting a higher `--max-memory`.
+
 ## [0.3.3] — 2026-10-23
 
 ### Added
