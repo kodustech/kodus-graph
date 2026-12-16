@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { Lang, parseAsync } from '@ast-grep/napi';
 import type { ExportRules } from '../../src/languages/shared';
-import { extractDecorators, extractThrows, isAsync, isExported } from '../../src/languages/shared';
+import { extractDecorators, extractThrows, hasTestAnnotation, isAsync, isExported } from '../../src/languages/shared';
 // Registers the dynamic ast-grep languages. Without it this file only passes when another one ran first.
 import '../../src/parser/languages';
 
@@ -117,6 +117,98 @@ class Foo {
 
         const decorators = extractDecorators(methods[0], []);
         expect(decorators).toEqual([]);
+    });
+
+    it('should collect stacked attributes across a comment and stop at the previous declaration', async () => {
+        const source = `
+impl Foo {
+    #[inline]
+    fn first(&self) {}
+
+    #[must_use]
+    // why this one is cold
+    #[cold]
+    fn second(&self) {}
+}`;
+        const root = await parseAsync('rust', source);
+        const fns = root.root().findAll({ rule: { kind: 'function_item' } });
+        expect(fns.length).toBe(2);
+
+        expect(extractDecorators(fns[0], ['attribute_item'])).toEqual(['#[inline]']);
+        expect(extractDecorators(fns[1], ['attribute_item'])).toEqual(['#[cold]', '#[must_use]']);
+    });
+});
+
+describe('hasTestAnnotation', () => {
+    it('should detect an annotation directly above the function', async () => {
+        const source = `
+#[test]
+fn checks_it() {}
+
+fn helper() {}
+`;
+        const root = await parseAsync('rust', source);
+        const fns = root.root().findAll({ rule: { kind: 'function_item' } });
+        expect(fns.length).toBe(2);
+
+        expect(hasTestAnnotation(fns[0], 'attribute_item', ['test'])).toBe(true);
+        // The annotation belongs to the previous declaration, not to this one.
+        expect(hasTestAnnotation(fns[1], 'attribute_item', ['test'])).toBe(false);
+    });
+});
+
+// A file with thousands of sibling declarations (a generated Rust `impl`) must
+// not make each declaration pay for all the siblings before it: `prevAll()`
+// builds every one of them as a native node even when the caller breaks early.
+describe('sibling walks on a dense declaration list', () => {
+    const METHODS = 500;
+    const source = `impl Foo {\n${Array.from({ length: METHODS }, (_, i) => `    #[inline]\n    fn m${i}(&self) {}`).join('\n')}\n}`;
+
+    async function lastMethodWithSiblingCounters() {
+        const root = await parseAsync('rust', source);
+        const fns = root.root().findAll({ rule: { kind: 'function_item' } });
+        expect(fns.length).toBe(METHODS);
+        const last = fns[METHODS - 1];
+
+        const proto = Object.getPrototypeOf(last);
+        const original = { prev: proto.prev, prevAll: proto.prevAll };
+        const calls = { prev: 0, prevAll: 0 };
+        proto.prev = function (this: unknown) {
+            calls.prev++;
+            return original.prev.call(this);
+        };
+        proto.prevAll = function (this: unknown) {
+            calls.prevAll++;
+            return original.prevAll.call(this);
+        };
+        const restore = () => {
+            proto.prev = original.prev;
+            proto.prevAll = original.prevAll;
+        };
+        return { last, calls, restore };
+    }
+
+    it('extractDecorators should visit only the siblings up to the previous declaration', async () => {
+        const { last, calls, restore } = await lastMethodWithSiblingCounters();
+        try {
+            expect(extractDecorators(last, ['attribute_item'])).toEqual(['#[inline]']);
+        } finally {
+            restore();
+        }
+        expect(calls.prevAll).toBe(0);
+        // Its own attribute, then the previous method, where the walk stops.
+        expect(calls.prev).toBe(2);
+    });
+
+    it('hasTestAnnotation should visit only the siblings up to the previous declaration', async () => {
+        const { last, calls, restore } = await lastMethodWithSiblingCounters();
+        try {
+            expect(hasTestAnnotation(last, 'attribute_item', ['test'])).toBe(false);
+        } finally {
+            restore();
+        }
+        expect(calls.prevAll).toBe(0);
+        expect(calls.prev).toBe(2);
     });
 });
 

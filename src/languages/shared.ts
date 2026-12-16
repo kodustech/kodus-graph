@@ -98,9 +98,10 @@ export function hasTestAnnotation(node: SgNode, annotationKind: string, names: s
     // discipline as extractDecorators — annotations come consecutively
     // immediately before the declaration; once we hit a non-annotation
     // (the previous sibling declaration, etc.) there can be none above.
-    // Without the break this is O(siblings) per call → O(M^2) on dense
+    // Step with `prev()`: `prevAll()` builds every preceding sibling before
+    // the loop can break, which is O(siblings) per call → O(M^2) on dense
     // class bodies (Spring-boot autoconfig).
-    for (const sibling of node.prevAll()) {
+    for (let sibling = node.prev(); sibling; sibling = sibling.prev()) {
         const sk = String(sibling.kind());
         if (sk === annotationKind && textMatchesAnnotation(sibling.text())) {
             return true;
@@ -212,17 +213,19 @@ export function extractDecorators(node: SgNode, decoratorKinds: string[]): strin
 
     // Check previous siblings (TS/Python decorators come before the declaration).
     //
-    // Critical perf note: `prevAll()` returns EVERY preceding sibling in the
-    // parent's child list — for the Nth function in a class body, that's N-1
-    // siblings. Iterating them all turned this helper into the dominant
-    // O(M^2) hot path for any file with many sibling declarations (Spring-boot
-    // autoconfig classes with 500+ methods spent ~80% of extract time here).
-    //
     // Decorators are syntactically *consecutive* immediately before the
     // declaration — once we hit a non-decorator (the previous declaration,
-    // a comment, etc.) there can be no more decorators above. Break early.
+    // etc.) there can be no more decorators above, so the walk stops there.
+    //
+    // Critical perf note: walk with `prev()`, never `prevAll()`. `prevAll()`
+    // builds EVERY preceding sibling before the loop can break — for the Nth
+    // function in a class body, that's N-1 native nodes per call. That made
+    // this helper the dominant O(M^2) hot path, in time and in memory, for
+    // any file with many sibling declarations (Spring-boot autoconfig classes
+    // with 500+ methods; a generated Rust `impl` with 2,900 methods took
+    // 5.6 GB to parse). `prev()` builds one sibling per step.
     const decoratorKindSet = new Set(decoratorKinds);
-    for (const sib of node.prevAll()) {
+    for (let sib = node.prev(); sib; sib = sib.prev()) {
         if (decoratorKindSet.has(String(sib.kind()))) {
             decorators.push(sib.text());
             continue;
