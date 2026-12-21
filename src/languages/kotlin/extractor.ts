@@ -15,6 +15,7 @@ import {
     isTestByNaming,
     nodeRange,
     stripImportKeyword,
+    leadingStartLine,
 } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { KOTLIN_KINDS } from './kinds';
@@ -565,6 +566,7 @@ export const kotlinExtractors: LanguageExtractors = {
                 is_async: kotlinIsAsync(node),
                 decorators: extractDecorators(node, [KOTLIN_KINDS.annotation]),
                 throws: kotlinThrows(node),
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, KOTLIN_BRANCH_KINDS),
             });
         }

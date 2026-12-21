@@ -178,6 +178,10 @@ export function extractAll(root: SgRoot, fp: string, lang: string, seen: Set<str
             decorators: f.decorators?.length ? f.decorators : undefined,
             throws: f.throws?.length ? f.throws : undefined,
             complexity: f.complexity,
+            leading_line_start:
+                f.leading_line_start !== undefined && f.leading_line_start < f.line_start
+                    ? f.leading_line_start
+                    : undefined,
         });
     }
 

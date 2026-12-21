@@ -12,6 +12,7 @@ import {
     isTestByNaming,
     nodeRange,
     stripImportKeyword,
+    leadingStartLine,
 } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { SCALA_FIELDS, SCALA_KINDS } from './kinds';
@@ -399,6 +400,7 @@ export const scalaExtractors: LanguageExtractors = {
                 is_async: false, // Scala has no async keyword; uses Futures
                 decorators: scalaDecorators(node),
                 throws: scalaThrows(node),
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, SCALA_BRANCH_KINDS),
             });
         }
@@ -446,6 +448,7 @@ export const scalaExtractors: LanguageExtractors = {
                 is_async: false,
                 decorators: scalaDecorators(node),
                 throws: scalaThrows(node),
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, SCALA_BRANCH_KINDS),
             });
         }

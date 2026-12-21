@@ -54,6 +54,7 @@ export function buildGraphData(
             decorators: f.decorators?.length ? f.decorators : undefined,
             throws: f.throws?.length ? f.throws : undefined,
             complexity: f.complexity,
+            leading_line_start: f.leading_line_start,
         });
     }
 

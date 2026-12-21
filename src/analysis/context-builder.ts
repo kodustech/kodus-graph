@@ -82,6 +82,19 @@ interface BuildContextV2Options {
     hubThreshold?: number;
 }
 
+/**
+ * Whether a changed line of the diff falls in the node: its body, its
+ * signature, or the decorators/attributes and comment right above it
+ * (`leading_line_start`, absent on graphs from older versions). Context lines
+ * of a hunk never count, so a neighbour within three lines of an edit is not
+ * reported as changed.
+ */
+function changedByDiff(node: GraphNode, diffHunks: Map<string, DiffHunk[]>): boolean {
+    // Graph lines are 0-indexed (docs/SCHEMA.md); diff hunks are 1-based.
+    const start = Math.min(node.leading_line_start ?? node.line_start, node.line_start);
+    return overlapsWithDiff(node.file_path, start + 1, node.line_end + 1, diffHunks);
+}
+
 export function buildContextV2(opts: BuildContextV2Options): ContextV2Output {
     const t0 = performance.now();
     const { mergedGraph, oldGraph, changedFiles, minConfidence, maxDepth } = opts;
@@ -119,8 +132,8 @@ export function buildContextV2(opts: BuildContextV2Options): ContextV2Output {
     //     its current content on BOTH sides, so added/modified come back empty
     //     and the changed set collapses to zero. In that case the diff hunks are
     //     the only signal the file changed at all. Seed changed functions
-    //     directly from hunk overlap so passing `--graph` never zeroes out the
-    //     changed set (the "0 changed" bug). A hunk-overlapping Function/Method
+    //     directly from changed lines so passing `--graph` never zeroes out the
+    //     changed set (the "0 changed" bug). A changed Function/Method
     //     that the structural diff didn't classify gets a synthesized `modified`
     //     entry so enrichChangedFunctions surfaces it with callers/callees.
     if (opts.diffHunks && opts.diffHunks.size > 0) {
@@ -129,13 +142,12 @@ export function buildContextV2(opts: BuildContextV2Options): ContextV2Output {
         // (1) subtract non-overlapping
         for (const qn of [...trulyChangedQN]) {
             const node = indexed.byQualified.get(qn);
-            // Graph lines are 0-indexed (docs/SCHEMA.md); diff hunks are 1-based.
-            if (node && !overlapsWithDiff(node.file_path, node.line_start + 1, node.line_end + 1, opts.diffHunks)) {
+            if (node && !changedByDiff(node, opts.diffHunks)) {
                 trulyChangedQN.delete(qn);
             }
         }
 
-        // (2) add hunk-overlapping functions/methods the structural diff missed
+        // (2) add functions/methods with a changed line that the structural diff missed
         const modifiedQN = new Set(structuralDiff.nodes.modified.map((m) => m.qualified_name));
         const addedQN = new Set(structuralDiff.nodes.added.map((n) => n.qualified_name));
         for (const node of newNodesInChanged) {
@@ -145,7 +157,7 @@ export function buildContextV2(opts: BuildContextV2Options): ContextV2Output {
             if (node.is_test || trulyChangedQN.has(node.qualified_name)) {
                 continue;
             }
-            if (!overlapsWithDiff(node.file_path, node.line_start + 1, node.line_end + 1, opts.diffHunks)) {
+            if (!changedByDiff(node, opts.diffHunks)) {
                 continue;
             }
             trulyChangedQN.add(node.qualified_name);

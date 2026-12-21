@@ -4,7 +4,7 @@ import { registerCapabilities } from '../capabilities';
 import { computeCyclomatic } from '../complexity';
 import { registerExtractor, registerReceiverTypes } from '../engine';
 import { locationKey, type ReceiverTypeMap } from '../receiver-types';
-import { computeContentHash, emptyResult, nodeRange } from '../shared';
+import { computeContentHash, emptyResult, nodeRange, leadingStartLine } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { C_FIELDS, C_KINDS } from './kinds';
 
@@ -518,6 +518,7 @@ function createCExtractor(langKey: 'c' | 'cpp'): LanguageExtractors {
                     is_async: false, // C/C++ have no native async
                     decorators: [], // C/C++ have no decorators
                     throws: [], // C++ exceptions are implicit; not extracted
+                    leading_line_start: leadingStartLine(node),
                     complexity: computeCyclomatic(node, C_BRANCH_KINDS),
                 });
             }

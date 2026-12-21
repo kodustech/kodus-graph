@@ -14,6 +14,7 @@ import {
     hasTestAnnotation,
     nodeRange,
     stripImportKeyword,
+    leadingStartLine,
 } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { CSHARP_FIELDS, CSHARP_KINDS } from './kinds';
@@ -334,6 +335,7 @@ export const csharpExtractors: LanguageExtractors = {
                     is_async: csharpIsAsync(node),
                     decorators: extractDecorators(node, [CSHARP_KINDS.attributeList]),
                     throws: extractThrows(node, [CSHARP_KINDS.throwStatement]),
+                    leading_line_start: leadingStartLine(node),
                     complexity: computeCyclomatic(node, CSHARP_BRANCH_KINDS),
                 });
             }
