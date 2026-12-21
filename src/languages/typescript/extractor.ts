@@ -12,7 +12,7 @@ import {
     type ReceiverTypeMap,
     resolveReceiverScope,
 } from '../receiver-types';
-import { extractDecorators, extractModifiers, extractThrows, isAsync, isExported } from '../shared';
+import { extractDecorators, extractModifiers, extractThrows, isAsync, isExported, leadingStartLine } from '../shared';
 import type {
     ExtractedClass,
     ExtractedDI,
@@ -219,6 +219,7 @@ function extractTS(rootNode: SgNode, fp: string, isTS: boolean): ExtractionResul
                 is_async: false,
                 decorators: extractDecorators(node, [...DECORATOR_KINDS]),
                 throws: extractThrows(node, [...THROW_KINDS]),
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, TS_BRANCH_KINDS),
             });
         } else {
@@ -240,6 +241,7 @@ function extractTS(rootNode: SgNode, fp: string, isTS: boolean): ExtractionResul
                 is_async: isAsync(node),
                 decorators: extractDecorators(node, [...DECORATOR_KINDS]),
                 throws: extractThrows(node, [...THROW_KINDS]),
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, TS_BRANCH_KINDS),
             });
         }
@@ -284,6 +286,7 @@ function extractTS(rootNode: SgNode, fp: string, isTS: boolean): ExtractionResul
             is_async: isAsync(node),
             decorators: extractDecorators(node, [...DECORATOR_KINDS]),
             throws: extractThrows(node, [...THROW_KINDS]),
+            leading_line_start: leadingStartLine(node),
             complexity: computeCyclomatic(node, TS_BRANCH_KINDS),
         });
     }
@@ -319,6 +322,7 @@ function extractTS(rootNode: SgNode, fp: string, isTS: boolean): ExtractionResul
             is_async: arrow ? isAsync(arrow) : false,
             decorators: [],
             throws: arrow ? extractThrows(arrow, [...THROW_KINDS]) : [],
+            leading_line_start: leadingStartLine(node),
             complexity: computeCyclomatic(arrow ?? node, TS_BRANCH_KINDS),
         });
     }
@@ -484,6 +488,7 @@ function extractTS(rootNode: SgNode, fp: string, isTS: boolean): ExtractionResul
                     is_async: false,
                     decorators: [],
                     throws: [],
+                    leading_line_start: leadingStartLine(m),
                     complexity: computeCyclomatic(m, TS_BRANCH_KINDS),
                 });
             }

@@ -6,7 +6,7 @@ import { registerCapabilities } from '../capabilities';
 import { computeCyclomatic } from '../complexity';
 import { registerExtractor, registerReceiverTypes } from '../engine';
 import type { ReceiverTypeMap } from '../receiver-types';
-import { computeContentHash } from '../shared';
+import { computeContentHash, leadingStartLine } from '../shared';
 import type { ExtractedClass, ExtractedFunction, ExtractedImport, ExtractionResult, LanguageExtractors } from '../spec';
 import { RUBY_FIELDS, RUBY_KINDS } from './kinds';
 
@@ -121,6 +121,7 @@ function extractRubyDirect(rootNode: SgNode, fp: string): ExtractionResult {
                 is_async: false, // Ruby has no native async
                 decorators: [], // Ruby has no decorators
                 throws: [], // Ruby uses raise but no declaration
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, RUBY_BRANCH_KINDS),
             });
         }
@@ -167,6 +168,7 @@ function extractRubyDirect(rootNode: SgNode, fp: string): ExtractionResult {
                         is_async: false,
                         decorators: [],
                         throws: [],
+                        leading_line_start: leadingStartLine(m),
                         complexity: computeCyclomatic(m, RUBY_BRANCH_KINDS),
                     });
                 }

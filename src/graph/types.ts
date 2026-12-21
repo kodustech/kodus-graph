@@ -45,6 +45,11 @@ export interface GraphNode {
     decorators?: string[];
     throws?: string[];
     complexity?: number;
+    /**
+     * First line (0-based) of the decorators/attributes and the comment directly
+     * above the declaration. Present only when it is above `line_start`.
+     */
+    leading_line_start?: number;
 }
 
 // ── Graph edge (matches ast_edges table) ──
@@ -371,6 +376,7 @@ export interface RawFunction {
     decorators?: string[];
     throws?: string[];
     complexity?: number;
+    leading_line_start?: number;
 }
 
 export interface RawClass {

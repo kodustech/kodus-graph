@@ -15,6 +15,7 @@ import {
     isExported,
     nodeRange,
     stripImportKeyword,
+    leadingStartLine,
 } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { RUST_FIELDS, RUST_KINDS } from './kinds';
@@ -203,6 +204,7 @@ export const rustExtractors: LanguageExtractors = {
                 is_async: isAsync(node),
                 decorators: extractDecorators(node, [RUST_KINDS.attributeItem]),
                 throws: [],
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, RUST_BRANCH_KINDS),
             });
         }

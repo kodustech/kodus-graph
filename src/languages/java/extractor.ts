@@ -14,6 +14,7 @@ import {
     isExported,
     nodeRange,
     stripImportKeyword,
+    leadingStartLine,
 } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { JAVA_FIELDS, JAVA_KINDS } from './kinds';
@@ -341,6 +342,7 @@ export const javaExtractors: LanguageExtractors = {
                     is_async: false,
                     decorators: extractDecorators(node, [JAVA_KINDS.markerAnnotation, JAVA_KINDS.annotation]),
                     throws: javaThrows,
+                    leading_line_start: leadingStartLine(node),
                     complexity: computeCyclomatic(node, JAVA_BRANCH_KINDS),
                 });
             }

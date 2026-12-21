@@ -21,7 +21,7 @@ import type { RawCallSite } from '../../graph/types';
 import { registerCapabilities } from '../capabilities';
 import { registerExtractor, registerReceiverTypes } from '../engine';
 import type { ReceiverTypeMap } from '../receiver-types';
-import { computeContentHash, emptyResult, nodeRange } from '../shared';
+import { computeContentHash, emptyResult, nodeRange, leadingStartLine } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { ELIXIR_FIELDS, ELIXIR_KINDS } from './kinds';
 
@@ -327,6 +327,7 @@ const elixirExtractors: LanguageExtractors = {
                 is_async: false, // Elixir uses processes, not async/await
                 decorators: [], // Elixir module attributes are not decorators
                 throws: [], // No throw declarations
+                leading_line_start: leadingStartLine(node),
                 complexity: computeElixirComplexity(node),
             });
         }
@@ -365,6 +366,7 @@ const elixirExtractors: LanguageExtractors = {
                 is_async: false,
                 decorators: [],
                 throws: [],
+                leading_line_start: leadingStartLine(node),
                 complexity: computeElixirComplexity(node),
             });
         }

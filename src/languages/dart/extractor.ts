@@ -4,7 +4,14 @@ import { registerCapabilities } from '../capabilities';
 import { computeCyclomatic } from '../complexity';
 import { registerExtractor, registerReceiverTypes } from '../engine';
 import { locationKey, type ReceiverTypeMap } from '../receiver-types';
-import { computeContentHash, emptyResult, extractModifiers, isTestByNaming, nodeRange } from '../shared';
+import {
+    computeContentHash,
+    emptyResult,
+    extractModifiers,
+    isTestByNaming,
+    nodeRange,
+    leadingStartLine,
+} from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { DART_FORMAL_PARAMETER_SUFFIX, DART_KINDS } from './kinds';
 
@@ -460,6 +467,7 @@ export const dartExtractors: LanguageExtractors = {
                 is_async: dartIsAsync(node),
                 decorators: dartDecorators(node),
                 throws: [], // Dart has no throws clause
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(dartComplexityRoot(node), DART_BRANCH_KINDS),
             });
         }
@@ -503,6 +511,7 @@ export const dartExtractors: LanguageExtractors = {
                 is_async: false,
                 decorators: [],
                 throws: [],
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(dartComplexityRoot(node), DART_BRANCH_KINDS),
             });
         }
@@ -553,6 +562,7 @@ export const dartExtractors: LanguageExtractors = {
                 is_async: dartIsAsync(node),
                 decorators: dartDecorators(node),
                 throws: [],
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(dartComplexityRoot(node), DART_BRANCH_KINDS),
             });
         }

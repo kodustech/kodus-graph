@@ -74,6 +74,7 @@ Graphs parsed before 2.1 simply lack these edges; type-only dependencies stay in
 | `decorators` | `string[]` | optional | Annotations / attributes (verbatim, including `@`) |
 | `throws` | `string[]` | optional | Exception types thrown (Java `throws` clause, JSDoc `@throws`, etc.) |
 | `complexity` | `number` | optional | Cyclomatic complexity (per-language branch-kind enumeration) |
+| `leading_line_start` | `number` | optional | 0-indexed first line of the decorators/attributes and the comment directly above a function; present only when above `line_start`. `context --diff` counts changes there as changes to the function |
 
 ### `GraphEdge`
 

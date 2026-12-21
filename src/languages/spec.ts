@@ -33,6 +33,8 @@ export interface ExtractedFunction {
     throws: string[];
     /** McCabe cyclomatic complexity. 1 = straight-line code. */
     complexity: number;
+    /** First line (0-based) of the decorators/attributes and comment attached above. */
+    leading_line_start?: number;
 }
 
 export interface ExtractedImport {

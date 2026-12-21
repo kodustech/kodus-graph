@@ -24,6 +24,7 @@ export const graphNodeSchema = z.object({
     decorators: z.array(z.string()).optional(),
     throws: z.array(z.string()).optional(),
     complexity: z.number().optional(),
+    leading_line_start: z.number().optional(),
 });
 
 // ── Edge schema (aligned with GraphEdge in src/graph/types.ts) ──

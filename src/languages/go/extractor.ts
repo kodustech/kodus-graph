@@ -5,7 +5,15 @@ import { registerCapabilities } from '../capabilities';
 import { computeCyclomatic } from '../complexity';
 import { registerDIHeuristics, registerExtractor, registerReceiverTypes } from '../engine';
 import { locationKey, type ReceiverTypeMap } from '../receiver-types';
-import { computeContentHash, emptyResult, isExported, isTestByNaming, nodeRange, stripImportKeyword } from '../shared';
+import {
+    computeContentHash,
+    emptyResult,
+    isExported,
+    isTestByNaming,
+    nodeRange,
+    stripImportKeyword,
+    leadingStartLine,
+} from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { GO_FIELDS, GO_KINDS } from './kinds';
 
@@ -243,6 +251,7 @@ export const goExtractors: LanguageExtractors = {
                     is_async: false,
                     decorators: [],
                     throws: [],
+                    leading_line_start: leadingStartLine(node),
                     complexity: computeCyclomatic(node, GO_BRANCH_KINDS),
                 });
             }

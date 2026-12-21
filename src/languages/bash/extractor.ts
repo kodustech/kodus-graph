@@ -5,7 +5,7 @@ import { registerCapabilities } from '../capabilities';
 import { computeCyclomatic } from '../complexity';
 import { registerExtractor, registerReceiverTypes } from '../engine';
 import type { ReceiverTypeMap } from '../receiver-types';
-import { computeContentHash } from '../shared';
+import { computeContentHash, leadingStartLine } from '../shared';
 import type { ExtractedFunction, ExtractedImport, ExtractionResult, LanguageExtractors } from '../spec';
 import { BASH_FIELDS, BASH_KINDS } from './kinds';
 
@@ -68,6 +68,7 @@ function extractBashDirect(rootNode: SgNode, fp: string): ExtractionResult {
             is_async: false,
             decorators: [],
             throws: [],
+            leading_line_start: leadingStartLine(node),
             complexity: computeCyclomatic(node, BASH_BRANCH_KINDS),
         });
     }

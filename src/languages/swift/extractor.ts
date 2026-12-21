@@ -14,6 +14,7 @@ import {
     isTestByNaming,
     nodeRange,
     stripImportKeyword,
+    leadingStartLine,
 } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { SWIFT_KINDS } from './kinds';
@@ -393,6 +394,7 @@ export const swiftExtractors: LanguageExtractors = {
                 is_async: isAsync(node),
                 decorators: swiftDecorators(node),
                 throws: swiftThrows(node),
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, SWIFT_BRANCH_KINDS),
             });
         }
@@ -427,6 +429,7 @@ export const swiftExtractors: LanguageExtractors = {
                 is_async: isAsync(node),
                 decorators: swiftDecorators(node),
                 throws: swiftThrows(node),
+                leading_line_start: leadingStartLine(node),
                 complexity: computeCyclomatic(node, SWIFT_BRANCH_KINDS),
             });
         }

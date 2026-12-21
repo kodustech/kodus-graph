@@ -23,6 +23,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Standalone binaries are built with `--bytecode`: about 0.26 s to 0.07 s per
   invocation, 3.5% larger.
 
+### Fixed
+
+- **`context --diff` marks a function changed only when a changed line falls in
+  it.** Any function overlapping a hunk's span counted, context lines included,
+  so a neighbour within three lines of an edit was reported as "Function body
+  modified" (visible since the diff hunks seed changed functions and graph lines
+  are compared 1-based). Changes to a function's decorators, attributes,
+  annotations or the comment directly above it still count, through a new
+  optional node field, `leading_line_start`. A field with a same-line decorator
+  above a method no longer marks the method, and a block of added or removed
+  lines that a provider can place on either side of identical lines counts only
+  where every placement agrees.
+- `parseDiffHunks` no longer gives a deleted file's hunks to the file before it,
+  and reads a removed line starting with `--- ` as part of the hunk.
+- A deletion right below a function counts for it only in Python (a removed last
+  statement), so deleting an adjacent method does not mark the one above.
+
 ### Added
 
 - A one-time warning when the memory cap keeps shrinking the batch size,

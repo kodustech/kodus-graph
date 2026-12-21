@@ -13,6 +13,7 @@ import {
     isTestByNaming,
     nodeRange,
     stripImportKeyword,
+    leadingStartLine,
 } from '../shared';
 import type { ExtractionResult, LanguageExtractors } from '../spec';
 import { PHP_FIELDS, PHP_KINDS } from './kinds';
@@ -221,6 +222,7 @@ export const phpExtractors: LanguageExtractors = {
                     is_async: false,
                     decorators: [],
                     throws: extractThrows(node, [PHP_KINDS.throwExpression]),
+                    leading_line_start: leadingStartLine(node),
                     complexity: computeCyclomatic(node, PHP_BRANCH_KINDS),
                 });
             }

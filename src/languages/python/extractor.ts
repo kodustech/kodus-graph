@@ -11,7 +11,7 @@ import {
     type ReceiverTypeMap,
     resolveReceiverScope,
 } from '../receiver-types';
-import { computeContentHash, extractDecorators, extractThrows, isExported } from '../shared';
+import { computeContentHash, extractDecorators, extractThrows, isExported, leadingStartLine } from '../shared';
 import type {
     ExtractedClass,
     ExtractedFunction,
@@ -128,6 +128,7 @@ function extractPythonDirect(rootNode: SgNode, fp: string): ExtractionResult {
             is_async: pyIsAsync,
             decorators: extractDecorators(node, [...DECORATOR_KINDS]),
             throws: extractThrows(node, [...THROW_KINDS]),
+            leading_line_start: leadingStartLine(node),
             complexity: computeCyclomatic(node, PY_BRANCH_KINDS),
         });
     }

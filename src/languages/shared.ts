@@ -323,3 +323,88 @@ export function extractThrows(node: SgNode, throwKinds: string[]): string[] {
 
     return throws;
 }
+
+/** Sibling kinds that attach to the declaration below them (decorators, attributes, annotations). */
+const ATTACHED_ABOVE_KINDS = new Set([
+    'decorator',
+    'attribute_item',
+    'attribute_list',
+    'attribute_declaration',
+    'annotation',
+    'marker_annotation',
+]);
+
+/** Last line a node covers; a line comment that swallows its newline ends at column 0 of the next line. */
+function lastLine(node: SgNode): number {
+    const { start, end } = node.range();
+    return end.column === 0 && end.line > start.line ? end.line - 1 : end.line;
+}
+
+function isAttachedAbove(node: SgNode): boolean {
+    const kind = String(node.kind());
+    if (ATTACHED_ABOVE_KINDS.has(kind)) {
+        return true;
+    }
+    // Elixir: `@doc`, `@spec`, `@impl` are module attributes written above `def`.
+    return kind === 'unary_operator' && node.text().startsWith('@');
+}
+
+/**
+ * First line (0-based) of what belongs to a declaration from above: its
+ * decorators, attributes or annotations, and the comment directly above them
+ * (JSDoc, `///`, `#`, Javadoc). Equals the declaration's own start when there is
+ * none. Languages that already put annotations inside the declaration node
+ * (Java, Kotlin, C#, PHP, Swift, Scala) only gain the comment.
+ *
+ * Walks preceding siblings and stops at anything else, so a field with a
+ * same-line decorator (`@Input() name: string;`) above a method ends the walk.
+ * A comment is taken only when no blank line separates it, and not when it
+ * trails code on its own line.
+ */
+export function leadingStartLine(node: SgNode): number {
+    let cur = node;
+    // Wrappers that start with the declaration: Python's decorated_definition
+    // (starts at the first decorator), `export`, `const x = () => ...`.
+    for (let parent = cur.parent(); parent; parent = cur.parent()) {
+        const wraps =
+            String(parent.kind()) === 'decorated_definition' ||
+            (parent.range().start.line === cur.range().start.line && lastLine(parent) === lastLine(cur));
+        if (!wraps || !parent.parent()) {
+            break;
+        }
+        cur = parent;
+    }
+    let top = cur.range().start.line;
+    for (;;) {
+        let sib = cur.prev();
+        if (!sib) {
+            // First statement of an indented block (Python): the comment above
+            // it is a sibling of the block.
+            const parent = cur.parent();
+            if (!parent || !parent.parent() || parent.range().start.line !== cur.range().start.line) {
+                break;
+            }
+            cur = parent;
+            continue;
+        }
+        if (lastLine(sib) < top - 1) {
+            break;
+        }
+        if (isAttachedAbove(sib)) {
+            top = Math.min(top, sib.range().start.line);
+            cur = sib;
+            continue;
+        }
+        if (String(sib.kind()).endsWith('comment')) {
+            const before = sib.prev();
+            if (before && lastLine(before) === sib.range().start.line) {
+                break;
+            }
+            top = Math.min(top, sib.range().start.line);
+            cur = sib;
+            continue;
+        }
+        break;
+    }
+    return Math.min(top, node.range().start.line);
+}
