@@ -1,5 +1,13 @@
-import type { BlastRadiusEntry, BlastRadiusResult, EdgeKind, GraphData, ImpactCategory } from '../graph/types';
+import type {
+    BlastRadiusEntry,
+    BlastRadiusResult,
+    EdgeKind,
+    GraphData,
+    GraphEdge,
+    ImpactCategory,
+} from '../graph/types';
 import { DEFAULT_BLAST_MAX_DEPTH } from '../shared/constants';
+import { buildDispatchIndex } from './dispatch';
 import { GraphIndex } from './graph-index';
 
 type BlastRadiusEdgeKind = Extract<EdgeKind, 'CALLS' | 'IMPORTS' | 'USES_TYPE' | 'INHERITS'>;
@@ -174,6 +182,37 @@ export function computeBlastRadius(
         addEdge(edge.target_qualified, edge.source_qualified, INHERITS_CONFIDENCE, 'INHERITS');
         if (bidirectional) {
             addEdge(edge.source_qualified, edge.target_qualified, INHERITS_CONFIDENCE, 'INHERITS');
+        }
+    }
+
+    // Method dispatch: calls are resolved to the declared type (`IRepo.find`,
+    // often with no node), so a change to `Repo.find` reached none of them.
+    // Link each method straight to the callers of the members it implements or
+    // overrides.
+    const dispatch = buildDispatchIndex(graph.edges, (qn) => idx.nodeByQualified(qn) !== undefined);
+    const callsByTarget = new Map<string, GraphEdge[]>();
+    for (const edge of idx.edgesByKind('CALLS')) {
+        if ((edge.confidence ?? 1.0) < minConf) {
+            continue;
+        }
+        const list = callsByTarget.get(edge.target_qualified);
+        if (list) {
+            list.push(edge);
+        } else {
+            callsByTarget.set(edge.target_qualified, [edge]);
+        }
+    }
+    for (const node of graph.nodes) {
+        if (node.kind !== 'Method') {
+            continue;
+        }
+        for (const parent of dispatch.parentsOf(node.qualified_name)) {
+            for (const call of callsByTarget.get(parent) ?? []) {
+                addEdge(node.qualified_name, call.source_qualified, call.confidence ?? 1.0, 'CALLS');
+                if (bidirectional) {
+                    addEdge(call.source_qualified, node.qualified_name, call.confidence ?? 1.0, 'CALLS');
+                }
+            }
         }
     }
 
