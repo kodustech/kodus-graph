@@ -3,6 +3,7 @@ import type { CalleeRef, CallerRef, EnrichedFunction } from '../graph/types';
 import { getCapabilitiesFor } from '../languages/capabilities';
 import { languageOfFile } from '../languages/language-of-file';
 import type { ContractDiff, DiffResult } from './diff';
+import { buildDispatchIndex } from './dispatch';
 import type { Flow } from './flows';
 
 export function enrichChangedFunctions(
@@ -68,13 +69,9 @@ export function enrichChangedFunctions(
         return true;
     });
 
-    // Pre-index INHERITS edges: child → parent qualified name
-    const childToParent = new Map<string, string>();
-    for (const edge of graph.edges) {
-        if (edge.kind === 'INHERITS') {
-            childToParent.set(edge.source_qualified, edge.target_qualified);
-        }
-    }
+    // Method dispatch through extends/implements: a call resolved to the
+    // declared type (`IRepo.find`) reaches the class that implements it.
+    const dispatch = buildDispatchIndex(graph.edges, (qn) => graph.byQualified.has(qn));
 
     return changedFunctions
         .sort((a, b) => a.file_path.localeCompare(b.file_path) || a.line_start - b.line_start)
@@ -116,16 +113,10 @@ export function enrichChangedFunctions(
             // Direct callers
             collectCallers(node.qualified_name);
 
-            // Inherited callers: if this is a method override, also collect callers of the parent method.
-            // e.g. OptimizedCursorPaginator::get_result inherits callers of BasePaginator::get_result
-            const qnParts = node.qualified_name.split('::');
-            if (qnParts.length >= 3) {
-                const methodName = qnParts[qnParts.length - 1];
-                const className = qnParts.slice(0, -1).join('::');
-                const parentClass = childToParent.get(className);
-                if (parentClass) {
-                    collectCallers(`${parentClass}::${methodName}`);
-                }
+            // Dispatched callers: callers of the method this one overrides or
+            // implements (`BasePaginator.get_result`, `IRepo.find`) reach it too.
+            for (const parent of dispatch.parentsOf(node.qualified_name)) {
+                collectCallers(parent);
             }
 
             // Callees
@@ -152,6 +143,27 @@ export function enrichChangedFunctions(
                     ...(edge.tier ? { tier: edge.tier } : {}),
                     ...(edge.provenance ? { provenance: edge.provenance } : {}),
                 });
+                // A call to an interface or base method runs the implementations:
+                // name them, with the confidence split across them.
+                const implementations = dispatch.implementationsOf(edge.target_qualified);
+                for (const impl of implementations) {
+                    if (seenCallees.has(impl) || impl === node.qualified_name) {
+                        continue;
+                    }
+                    seenCallees.add(impl);
+                    const implNode = graph.byQualified.get(impl);
+                    const implName = implNode?.name || impl.split('::').pop() || 'unknown';
+                    const implParams = implNode?.params && implNode.params !== '()' ? implNode.params : '';
+                    const implRet = implNode?.return_type ? ` -> ${implNode.return_type}` : '';
+                    callees.push({
+                        qualified_name: impl,
+                        name: implName,
+                        file_path: implNode?.file_path || '',
+                        signature: `${implName}${implParams}${implRet}`,
+                        confidence: (edge.confidence ?? 1.0) / implementations.length,
+                        ...(edge.tier ? { tier: edge.tier } : {}),
+                    });
+                }
             }
 
             // Signature
