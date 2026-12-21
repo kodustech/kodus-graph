@@ -69,23 +69,23 @@
     "@ast-grep/lang-elixir": "^0.0.8",
     "@ast-grep/lang-go": "^0.0.7",
     "@ast-grep/lang-java": "^0.0.8",
-    "@ast-grep/lang-kotlin": "^0.0.7",
-    "@ast-grep/lang-php": "^0.0.7",
-    "@ast-grep/lang-python": "^0.0.6",
-    "@ast-grep/lang-ruby": "^0.0.7",
-    "@ast-grep/lang-rust": "^0.0.7",
-    "@ast-grep/lang-scala": "^0.0.7",
-    "@ast-grep/lang-swift": "^0.0.8",
-    "@ast-grep/napi": "^0.51.3",
+    "@ast-grep/lang-kotlin": "^0.0.8",
+    "@ast-grep/lang-php": "^0.0.8",
+    "@ast-grep/lang-python": "^0.0.7",
+    "@ast-grep/lang-ruby": "^0.0.8",
+    "@ast-grep/lang-rust": "^0.0.8",
+    "@ast-grep/lang-scala": "^0.0.8",
+    "@ast-grep/lang-swift": "^0.0.9",
+    "@ast-grep/napi": "^0.51.4",
     "commander": "^15.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "fast-check": "^4.11.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
-    "typescript": "^7.0.2"
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.1.2"
   },
   "trustedDependencies": [
     "@ast-grep/lang-bash"
