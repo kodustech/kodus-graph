@@ -5,7 +5,7 @@ All notable changes to kodus-graph are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.4] — 2026-12-09
+## [0.3.4] — 2026-12-21
 
 ### Changed
 
@@ -22,9 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bun test` runs with `--parallel` (31 s to 11 s on 1,420 tests).
 - Standalone binaries are built with `--bytecode`: about 0.26 s to 0.07 s per
   invocation, 3.5% larger.
+- ast-grep language packages, `@ast-grep/napi` 0.51.4, commander 15 and
+  TypeScript 7.1 updated to their latest releases.
 
 ### Fixed
 
+- **Parsing a long class or `impl` no longer exhausts memory.** Decorator and
+  test-annotation lookups walked previous siblings with `prevAll()`, which
+  builds every earlier sibling before the first step. They now step with
+  `prev()`. A generated Rust file with one 20,874-line `impl` went from
+  6,211 MiB peak and 13.4 s to 1,175 MiB and 1.4 s, with an identical graph.
 - **`context --diff` marks a function changed only when a changed line falls in
   it.** Any function overlapping a hunk's span counted, context lines included,
   so a neighbour within three lines of an edit was reported as "Function body
@@ -42,6 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Method dispatch through `extends` and `implements`.** A call resolves to
+  the receiver's declared type (`this.repo.find()` to `IRepo.find`, often with
+  no node), so a change to `Repo.find` showed no callers. Blast radius and the
+  enriched callers and callees now link a method to the callers of the members
+  it implements or overrides, up to five levels of hierarchy.
 - A one-time warning when the memory cap keeps shrinking the batch size,
   suggesting a higher `--max-memory`.
 - A `CI` workflow that runs `bun run check` on pull requests and pushes to
