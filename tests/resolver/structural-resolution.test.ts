@@ -120,4 +120,37 @@ describe('structural resolution completeness', () => {
         expect(edge!.target).toBe('src/cache.ts::Cache.get');
         rmSync(TMP, { recursive: true, force: true });
     });
+
+    it('resolves calls through optional constructor parameter properties to their declared type', async () => {
+        writeFixture({
+            'src/connections.ts': `export class Connections {
+                rows(org: string) { return [org]; }
+                renew(org: string) { return org; }
+            }`,
+            'src/other.ts': `export class Unrelated {
+                renew(org: string) { return org; }
+            }`,
+            'src/optional.ts': `import { Connections } from './connections.js';
+                export class Optional {
+                    constructor(private readonly connections?: Connections) {}
+                    rows(org: string) {
+                        if (!this.connections) { return []; }
+                        return this.connections.rows(org);
+                    }
+                    refresh(org: string) {
+                        if (!this.connections) { return ''; }
+                        return this.connections.renew(org);
+                    }
+                }`,
+        });
+        try {
+            const { callEdges } = await build(TMP);
+            expect(callEdges.filter((e) => e.source === 'src/optional.ts')).toMatchObject([
+                { callName: 'rows', target: 'src/connections.ts::Connections.rows', tier: 'di', confidence: 0.95 },
+                { callName: 'renew', target: 'src/connections.ts::Connections.renew', tier: 'di', confidence: 0.95 },
+            ]);
+        } finally {
+            rmSync(TMP, { recursive: true, force: true });
+        }
+    });
 });
