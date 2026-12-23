@@ -172,7 +172,7 @@ function extractTS(rootNode: SgNode, fp: string, isTS: boolean): ExtractionResul
             // Constructor DI extraction
             if (params) {
                 for (const p of params.children()) {
-                    if (p.kind() !== TS_KINDS.requiredParameter) {
+                    if (p.kind() !== TS_KINDS.requiredParameter && p.kind() !== TS_KINDS.optionalParameter) {
                         continue;
                     }
                     if (!p.children().some((c: SgNode) => c.kind() === TS_KINDS.accessibilityModifier)) {
