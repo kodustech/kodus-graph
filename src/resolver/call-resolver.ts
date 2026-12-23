@@ -660,7 +660,7 @@ export function resolveAllCalls(
             // `statsKey` for edge outcomes is one of the EdgeTier strings —
             // 'noise'/'ambiguousNoise' are drop-only and never reach this branch.
             callEdges.push({
-                source: call.source,
+                source: call.callerQualified ?? call.source,
                 target: outcome.target,
                 callName: call.callName,
                 line: call.line,

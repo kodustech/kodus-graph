@@ -35,6 +35,7 @@ export interface ExtractedFunction {
     complexity: number;
     /** First line (0-based) of the decorators/attributes and comment attached above. */
     leading_line_start?: number;
+    inlineCallback?: boolean;
 }
 
 export interface ExtractedImport {

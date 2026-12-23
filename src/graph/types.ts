@@ -377,6 +377,7 @@ export interface RawFunction {
     throws?: string[];
     complexity?: number;
     leading_line_start?: number;
+    inlineCallback?: boolean;
 }
 
 export interface RawClass {
@@ -446,6 +447,7 @@ export interface RawCallSite {
     callName: string; // function or method name being called
     line: number; // line number of the call
     column?: number; // column number of the call (optional — used to key receiver-type inference)
+    callerQualified?: string;
     diField?: string; // if DI pattern (this.field.method), the field name
     diClass?: string; // class enclosing a this.field.method() call — disambiguates the per-class diMap
     resolveInClass?: string; // class to resolve in: current class for self.X(), parent for super().X()
@@ -491,7 +493,7 @@ export interface RawCallSite {
 }
 
 export interface RawCallEdge {
-    source: string; // file path of the caller
+    source: string; // file path or qualified name of the caller
     target: string; // qualified name of the callee
     callName: string;
     line: number;

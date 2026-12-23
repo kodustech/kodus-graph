@@ -81,6 +81,37 @@ const TS_BRANCH_KINDS = [
     TS_KINDS.ternaryExpression,
 ] as const;
 
+/** A top-level function passed directly as an argument has no enclosing
+ * declaration node to own its calls. Test blocks already have their own nodes. */
+function inlineCallbacks(root: SgNode): SgNode[] {
+    const functionKinds = [
+        TS_KINDS.functionDeclaration,
+        TS_KINDS.functionExpression,
+        TS_KINDS.arrowFunction,
+        TS_KINDS.methodDefinition,
+    ];
+    return [TS_KINDS.arrowFunction, TS_KINDS.functionExpression].flatMap((kind) =>
+        root.findAll({ rule: { kind } }).filter((node) => {
+            const args = node.parent();
+            const call = args?.parent();
+            const callee = call?.field(TS_FIELDS.function)?.text();
+            return (
+                args?.kind() === 'arguments' &&
+                call?.kind() === TS_KINDS.callExpression &&
+                callee !== 'describe' &&
+                callee !== 'it' &&
+                callee !== 'test' &&
+                !node.ancestors().some((ancestor) => functionKinds.some((k) => ancestor.kind() === k))
+            );
+        }),
+    );
+}
+
+function inlineCallbackName(node: SgNode): string {
+    const { line, column } = node.range().start;
+    return `<${node.field(TS_FIELDS.name)?.text() || 'callback'}@${line + 1}:${column + 1}>`;
+}
+
 // ---------------------------------------------------------------------------
 // Core extraction (returns ExtractionResult directly)
 // ---------------------------------------------------------------------------
@@ -327,6 +358,29 @@ function extractTS(rootNode: SgNode, fp: string, isTS: boolean): ExtractionResul
         });
     }
 
+    // Inline top-level callbacks are distinct caller nodes, even on the same line.
+    for (const node of inlineCallbacks(rootNode)) {
+        functions.push({
+            name: inlineCallbackName(node),
+            line_start: node.range().start.line,
+            line_end: node.range().end.line,
+            params: node.field(TS_FIELDS.parameters)?.text() || '()',
+            returnType: node.field(TS_FIELDS.returnType)?.text()?.replace(/^:\s*/, '') || '',
+            kind: 'Function',
+            className: '',
+            modifiers: '',
+            ast_kind: String(node.kind()),
+            content_hash: computeContentHash(node.text()),
+            isTest: false,
+            is_exported: false,
+            is_async: isAsync(node),
+            decorators: [],
+            throws: extractThrows(node, [...THROW_KINDS]),
+            complexity: computeCyclomatic(node, TS_BRANCH_KINDS),
+            inlineCallback: true,
+        });
+    }
+
     // ── Interfaces (TS only — JS grammar has no interface_declaration) ──
     if (isTS) {
         for (const node of rootNode.findAll({ rule: { kind: TS_KINDS.interfaceDeclaration } })) {
@@ -541,6 +595,7 @@ const TS_CALL_CONFIG: CallExtractionConfig = {
 };
 
 function extractCallsTS(rootNode: SgNode, fp: string, calls: RawCallSite[]): void {
+    const firstCall = calls.length;
     // DI pattern: this.$FIELD.$METHOD($$$ARGS)
     // Noise is NOT filtered here — the resolver applies it after the
     // receiver-type tier so user-domain calls survive to be resolved.
@@ -630,6 +685,44 @@ function extractCallsTS(rootNode: SgNode, fp: string, calls: RawCallSite[]): voi
                     column: r.column,
                 });
             }
+        }
+    }
+
+    // Call columns distinguish sibling callbacks on one line, and keep
+    // registration and adjacent top-level calls outside the callback.
+    const callbacks = inlineCallbacks(rootNode).map((node) => ({
+        qualified: `${fp}::${inlineCallbackName(node)}`,
+        range: node.range(),
+        nested: node
+            .findAll({
+                rule: {
+                    any: [
+                        { kind: TS_KINDS.functionDeclaration },
+                        { kind: TS_KINDS.methodDefinition },
+                        { kind: TS_KINDS.variableDeclarator, has: { kind: TS_KINDS.arrowFunction } },
+                    ],
+                },
+            })
+            .map((child) => child.range()),
+    }));
+    if (callbacks.length === 0) {
+        return;
+    }
+    const contains = (range: ReturnType<SgNode['range']>, line: number, column: number) =>
+        (line > range.start.line || (line === range.start.line && column >= range.start.column)) &&
+        (line < range.end.line || (line === range.end.line && column < range.end.column));
+    for (const call of calls.slice(firstCall)) {
+        const column = call.column;
+        if (column === undefined) {
+            continue;
+        }
+        const callback = callbacks.find(({ range }) => contains(range, call.line, column));
+        if (!callback) {
+            continue;
+        }
+        // A nested declaration already has its own graph node.
+        if (!callback.nested.some((range) => contains(range, call.line, column))) {
+            call.callerQualified = callback.qualified;
         }
     }
 }

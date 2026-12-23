@@ -182,8 +182,14 @@ export function buildGraphData(
 
     // Build file→functions index to resolve caller from line number
     const functionsByFile = new Map<string, Array<{ qualified_name: string; line_start: number; line_end: number }>>();
+    const inlineCallbacks = new Set(raw.functions.filter((f) => f.inlineCallback).map((f) => f.qualified));
     for (const node of nodes) {
-        if (node.kind === 'Class' || node.kind === 'Interface' || node.kind === 'Enum') {
+        if (
+            inlineCallbacks.has(node.qualified_name) ||
+            node.kind === 'Class' ||
+            node.kind === 'Interface' ||
+            node.kind === 'Enum'
+        ) {
             continue;
         }
         const entry = { qualified_name: node.qualified_name, line_start: node.line_start, line_end: node.line_end };
@@ -333,7 +339,7 @@ export function buildGraphData(
         if (!rc.channel || !rc.eventRole) {
             continue;
         }
-        const fn = enclosingFn(rc.source, rc.line);
+        const fn = rc.callerQualified ?? enclosingFn(rc.source, rc.line);
         if (!fn) {
             continue;
         }
