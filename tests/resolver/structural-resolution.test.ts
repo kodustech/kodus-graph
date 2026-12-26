@@ -59,6 +59,34 @@ async function build(repoDir: string) {
 }
 
 describe('structural resolution completeness', () => {
+    it('resolves imported and injected calls that pass type arguments', async () => {
+        writeFixture({
+            'src/lib.ts': [
+                'export async function loadGeneric<T>(p: string) { return p as T; }',
+                'export class Repo { async load<T>(p: string) { return p as T; } }',
+                '',
+            ].join('\n'),
+            'src/a.ts': [
+                "import { loadGeneric, Repo } from './lib';",
+                'export function generic(x: string) { return loadGeneric<string>(x); }',
+                'export async function awaited(x: string) { return await loadGeneric<string>(x); }',
+                'export class Service {',
+                '    constructor(private repo: Repo) {}',
+                '    async run(x: string) { return await this.repo.load<string>(x); }',
+                '}',
+                '',
+            ].join('\n'),
+        });
+
+        const { callEdges } = await build(TMP);
+        const edges = callEdges.filter((e) => e.source === 'src/a.ts').map((e) => [e.line, e.target]);
+        expect(edges.sort()).toEqual([
+            [1, 'src/lib.ts::loadGeneric'],
+            [2, 'src/lib.ts::loadGeneric'],
+            [5, 'src/lib.ts::Repo.load'],
+        ]);
+    });
+
     it('resolves a `this.method()` call to an inherited method up the class hierarchy', async () => {
         writeFixture({
             'src/base.ts': [

@@ -111,6 +111,21 @@ describe('receiver-type-aware resolution (TypeScript integration)', () => {
         expect(stats.receiver).toBe(1);
     });
 
+    it('infers receiverType for an awaited call with type arguments', async () => {
+        const source = `async function go() {
+    const x = new Foo();
+    await x.load<User>();
+}`;
+        const root = await parseAsync(Lang.TypeScript, source);
+        const fp = 'src/caller.ts';
+        const calls: RawCallSite[] = [];
+        extractCallsFromFile(root, fp, 'TypeScript', calls);
+        const receiverMap = extractReceiverTypesFromEngine(root, fp, 'TypeScript');
+
+        const load = calls.find((c) => c.callName === 'load')!;
+        expect(receiverMap.get(locationKey(fp, load.line, load.column ?? -1))).toBe('Foo');
+    });
+
     it('infers receiverType from explicit type annotation `let y: Bar = ...`', async () => {
         const source = `function go() {
     let y: Bar = makeBar();

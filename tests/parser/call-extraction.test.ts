@@ -72,6 +72,51 @@ describe('extractCallsFromTypeScript', () => {
         expect(call!.line).toBe(2); // 0-indexed line
     });
 
+    it('should extract calls with type arguments', async () => {
+        const source = `
+      class Service extends Base {
+        constructor(private repo: Repo) {}
+        async run(x: string) {
+          plain<User>(x);
+          const a = await awaited<User>(x);
+          if (!negated<User>(x)) {}
+          const b = 1 + await added<User>(x);
+          ns.member<User>(x);
+          this.own<User>(x);
+          super.parent<User>(x);
+          this.repo.find<User>(x);
+          await this.repo.load<User, string[]>(x);
+        }
+      }
+    `;
+        const calls = await extractCalls(source);
+        const found = calls.map((c) => [c.callName, c.resolveInClass ?? c.diField]);
+        expect(found.sort()).toEqual([
+            ['added', undefined],
+            ['awaited', undefined],
+            ['find', 'repo'],
+            ['load', 'repo'],
+            ['member', undefined],
+            ['negated', undefined],
+            ['own', 'Service'],
+            ['parent', 'Base'],
+            ['plain', undefined],
+        ]);
+    });
+
+    it('should record a call with type arguments at the end of its callee', async () => {
+        const calls = await extractCalls('const u = await repo.find<User>(1);');
+        expect(calls).toEqual([{ source: 'src/test.ts', callName: 'find', line: 0, column: 25 }]);
+    });
+
+    it('should link chained calls that have type arguments', async () => {
+        const calls = await extractCalls('q.from<User>().first<User>();');
+        const from = calls.find((c) => c.callName === 'from')!;
+        const first = calls.find((c) => c.callName === 'first')!;
+        expect(first.chainedFromLine).toBe(from.line);
+        expect(first.chainedFromColumn).toBe(from.column);
+    });
+
     it('should not set diField for non-DI calls', async () => {
         const source = `doSomething(arg);`;
         const calls = await extractCalls(source);

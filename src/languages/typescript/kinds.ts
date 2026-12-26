@@ -59,6 +59,11 @@ export const TS_KINDS = {
     callExpression: 'call_expression',
     newExpression: 'new_expression',
     asExpression: 'as_expression', // TS
+    awaitExpression: 'await_expression',
+    unaryExpression: 'unary_expression',
+    binaryExpression: 'binary_expression',
+    typeArguments: 'type_arguments', // TS
+    this: 'this',
 
     // Imports / strings
     string: 'string',
