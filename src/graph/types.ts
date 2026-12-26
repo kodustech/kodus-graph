@@ -450,6 +450,12 @@ export interface RawCallSite {
     diClass?: string; // class enclosing a this.field.method() call — disambiguates the per-class diMap
     resolveInClass?: string; // class to resolve in: current class for self.X(), parent for super().X()
     /**
+     * Set when the callee is a plain name (`find(x)`), not a member access
+     * (`xs.find(x)`). Only a plain name can be the binding an import declares,
+     * so the resolver needs this before it lets an import win over the noise list.
+     */
+    isUnqualified?: boolean;
+    /**
      * Inferred type of the receiver object (e.g. 'Foo' for `x.method()` where `x: Foo`).
      * Populated by the parser batch after call extraction, using the per-file
      * receiver-type map returned by `LanguageExtractors.extractReceiverTypes`.

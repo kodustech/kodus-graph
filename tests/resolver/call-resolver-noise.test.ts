@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
+import { Lang, parseAsync } from '@ast-grep/napi';
 import type { RawCallSite } from '../../src/graph/types';
 // Side-effect imports populate the per-language noise registry.
 import '../../src/languages/ruby';
 import '../../src/languages/typescript';
+import { extractCallsFromTypeScript } from '../../src/languages/typescript/extractor';
 import { resolveAllCalls, resolveCall } from '../../src/resolver/call-resolver';
 import { createImportMap } from '../../src/resolver/import-map';
 import { createSymbolTable } from '../../src/resolver/symbol-table';
@@ -72,5 +74,54 @@ describe('call-resolver noise routing by language', () => {
         st.add('src/app.ts', 'puts', 'src/app.ts::puts');
         const result = resolveCall('puts', 'src/app.ts', st, im);
         expect(result).not.toBeNull();
+    });
+});
+
+describe('noise-named calls bound to an import', () => {
+    /** Resolve the calls of `src/a.ts`, which imports `find` from `importedFrom`. */
+    async function resolveFrom(source: string, importedFrom: string, definitions: string[]) {
+        const rawCalls: RawCallSite[] = [];
+        extractCallsFromTypeScript(await parseAsync(Lang.TypeScript, source), 'src/a.ts', rawCalls);
+        const st = createSymbolTable();
+        for (const qualified of definitions) {
+            const [file, symbol] = qualified.split('::');
+            st.add(file, symbol.split('.').pop()!, qualified);
+        }
+        const im = createImportMap();
+        im.add('src/a.ts', 'find', importedFrom);
+        return resolveAllCalls(rawCalls, new Map(), st, im);
+    }
+
+    it('resolves a call to a function imported from a parsed file', async () => {
+        const { callEdges, stats } = await resolveFrom('async function c(x) { return await find(x); }', 'src/lib.ts', [
+            'src/lib.ts::find',
+        ]);
+        expect(stats.noise).toBe(0);
+        expect(stats.import).toBe(1);
+        expect(callEdges).toHaveLength(1);
+        expect(callEdges[0].target).toBe('src/lib.ts::find');
+        expect(callEdges[0].confidence).toBe(0.9);
+    });
+
+    it('still drops a method call that only shares the name of the import', async () => {
+        const { callEdges, stats } = await resolveFrom(
+            'function c(xs) { xs.find(isOk); xs?.find(isOk); return load(xs).find(isOk); }',
+            'src/lib.ts',
+            ['src/lib.ts::find'],
+        );
+        expect(callEdges).toHaveLength(0);
+        expect(stats.noise).toBe(3);
+    });
+
+    it('still drops a call to a function imported from an external module', async () => {
+        const { callEdges, stats } = await resolveFrom('find(xs, isOk);', 'lodash', ['src/lib.ts::find']);
+        expect(callEdges).toHaveLength(0);
+        expect(stats.noise).toBe(1);
+    });
+
+    it('still drops a call when the imported file only has a method of that name', async () => {
+        const { callEdges, stats } = await resolveFrom('find(xs);', 'src/lib.ts', ['src/lib.ts::Repo.find']);
+        expect(callEdges).toHaveLength(0);
+        expect(stats.noise).toBe(1);
     });
 });
