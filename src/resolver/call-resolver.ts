@@ -362,6 +362,27 @@ const noiseTier: Tier = (call, ctx) => {
     return null;
 };
 
+/**
+ * Imported-name tier — keeps `find(x)` from the noise filter when the file
+ * imports `find` by name and the imported repo file defines it. The import says
+ * which function is called, so the generic name proves nothing here. Method
+ * calls (`xs.find(x)`) and imports from external modules still reach `noise`.
+ */
+const importedNameTier: Tier = (call, ctx) => {
+    if (!call.isUnqualified) {
+        return null;
+    }
+    const importedFrom = ctx.importMap.lookup(ctx.fp, call.callName);
+    if (!importedFrom) {
+        return null;
+    }
+    const target = `${importedFrom}::${call.callName}`;
+    if (!ctx.symbolTable.lookupGlobal(call.callName).includes(target)) {
+        return null;
+    }
+    return { kind: 'edge', target, confidence: 0.9, statsKey: 'import' };
+};
+
 /** DI tier — routes `this.field.method()` through diMap when field is bound. */
 const diTier: Tier = (call, ctx) => {
     if (!call.diField) {
@@ -455,6 +476,9 @@ const TIERS: ReadonlyArray<{ name: string; tier: Tier }> = [
     // class node (excluding the same-named constructor candidate) so it never
     // collapses to the 0.30 ambiguous tier. Untagged calls fall straight through.
     { name: 'construct', tier: constructorTier },
+    // An unqualified call to a name imported from a repo file runs before noise
+    // too: the import identifies the target, however generic its name is.
+    { name: 'imported-name', tier: importedNameTier },
     { name: 'noise', tier: noiseTier },
     { name: 'class', tier: classTier },
     { name: 'cascade', tier: cascadeTier },

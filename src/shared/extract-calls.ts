@@ -70,6 +70,9 @@ export function constructorTypeName(typeText: string | undefined): string | unde
     return /^[A-Za-z_$][\w$]*$/.test(t) ? t : undefined;
 }
 
+/** A callee that is only a name, with no receiver or qualifier. */
+const PLAIN_NAME = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
+
 /**
  * Language-specific configuration for call extraction.
  * Each language provides its self/super patterns and how to find class context in the AST.
@@ -185,6 +188,7 @@ export function extractCalls(rootNode: SgNode, fp: string, config: CallExtractio
             callName,
             line,
             column,
+            ...(PLAIN_NAME.test(callee) ? { isUnqualified: true } : {}),
             ...(resolveInClass ? { resolveInClass } : {}),
             ...(diField ? { diField } : {}),
             ...(chainedFromLine !== undefined ? { chainedFromLine, chainedFromColumn } : {}),
