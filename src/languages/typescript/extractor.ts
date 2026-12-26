@@ -1,6 +1,6 @@
 import type { SgNode, SgRoot } from '@ast-grep/napi';
 import type { RawCallSite } from '../../graph/types';
-import { type CallExtractionConfig, extractCalls, extractEventSites } from '../../shared/extract-calls';
+import { type CallExtractionConfig, extractCall, extractCalls, extractEventSites } from '../../shared/extract-calls';
 import { computeContentHash } from '../../shared/file-hash';
 import { registerCapabilities } from '../capabilities';
 import { computeCyclomatic } from '../complexity';
@@ -540,6 +540,63 @@ const TS_CALL_CONFIG: CallExtractionConfig = {
     skipCallee: (callee) => callee.startsWith('this.') && callee.substring(5).includes('.'),
 };
 
+const OPERATOR_KINDS: ReadonlySet<string> = new Set([
+    TS_KINDS.awaitExpression,
+    TS_KINDS.unaryExpression,
+    TS_KINDS.binaryExpression,
+]);
+
+/**
+ * The callee of a call. With type arguments, the grammar puts the operators
+ * before the call inside the callee: `await foo<T>()` parses as
+ * `(await foo)<T>()`, and `1 + await foo<T>()` as `(1 + await foo)<T>()`.
+ * Step through the operators to reach `foo`.
+ */
+function calleeOf(call: SgNode): SgNode | null {
+    let callee = call.field(TS_FIELDS.function);
+    while (callee && OPERATOR_KINDS.has(String(callee.kind()))) {
+        callee = callee.children().at(-1) ?? null;
+    }
+    return callee;
+}
+
+/** The field name in a `this.field.method` callee, or undefined for any other callee. */
+function injectedField(callee: SgNode): string | undefined {
+    const object = callee.field(TS_FIELDS.object);
+    if (
+        callee.kind() !== TS_KINDS.memberExpression ||
+        object?.kind() !== TS_KINDS.memberExpression ||
+        object.field(TS_FIELDS.object)?.kind() !== TS_KINDS.this
+    ) {
+        return undefined;
+    }
+    return object.field(TS_FIELDS.property)?.text();
+}
+
+/**
+ * Calls with type arguments: `foo<T>()`, `this.repo.find<T>()`. The
+ * `$CALLEE($$$ARGS)` and `this.$FIELD.$METHOD($$$ARGS)` patterns match only
+ * calls without them.
+ */
+function extractGenericCalls(rootNode: SgNode, fp: string, calls: RawCallSite[]): void {
+    // The JavaScript grammar has no `type_arguments` kind; a query for it throws.
+    if (!/\.[cm]?tsx?$/i.test(fp)) {
+        return;
+    }
+    const rule = { kind: TS_KINDS.callExpression, has: { kind: TS_KINDS.typeArguments } };
+    for (const call of rootNode.findAll({ rule })) {
+        const callee = calleeOf(call);
+        const method = callee?.field(TS_FIELDS.property);
+        const diField = callee ? injectedField(callee) : undefined;
+        if (!method || !diField) {
+            extractCall(call, callee, fp, TS_CALL_CONFIG, calls);
+            continue;
+        }
+        const r = method.range().end;
+        calls.push({ source: fp, callName: method.text(), line: r.line, column: r.column, diField });
+    }
+}
+
 function extractCallsTS(rootNode: SgNode, fp: string, calls: RawCallSite[]): void {
     // DI pattern: this.$FIELD.$METHOD($$$ARGS)
     // Noise is NOT filtered here — the resolver applies it after the
@@ -596,6 +653,7 @@ function extractCallsTS(rootNode: SgNode, fp: string, calls: RawCallSite[]): voi
 
     // Direct calls + self/super detection via shared function
     extractCalls(rootNode, fp, TS_CALL_CONFIG, calls);
+    extractGenericCalls(rootNode, fp, calls);
 
     // JSX element calls — `<UserCard ... />` or `<UserCard>...</UserCard>` is
     // semantically a call to the component function/class. Without this React
@@ -846,7 +904,7 @@ function extractReceiverTypesTS(rootNode: SgNode, fp: string): ReceiverTypeMap {
     // For each member_expression used as a call receiver, find the innermost
     // enclosing function whose binding matches `x`. Fall back to file scope.
     for (const ce of rootNode.findAll({ rule: { kind: TS_KINDS.callExpression } })) {
-        const fnField = ce.field(TS_FIELDS.function);
+        const fnField = calleeOf(ce);
         if (!fnField || fnField.kind() !== TS_KINDS.memberExpression) {
             continue;
         }

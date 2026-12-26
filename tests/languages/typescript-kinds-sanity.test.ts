@@ -19,7 +19,7 @@ import '../../src/parser/languages';
 // type alias + namespace + module,
 // abstract + concrete classes with heritage, constructor DI params
 // (accessibility modifiers + generic types), arrow + function expressions,
-// new/as expressions, member-expression receivers, optional params, and every
+// new/as/await/unary expressions, calls with type arguments, member-expression receivers, optional params, and every
 // branch kind.
 const TS_FIXTURE = `
 import defaultExport, { named1, named2 } from "./mod";
@@ -61,7 +61,7 @@ class Service extends Base implements Repo {
 
     find(): void {}
 
-    run(): void {
+    async run(): Promise<void> {
         const a: Foo = makeFoo();
         const b = new Bar();
         const c = something() as Qux;
@@ -90,6 +90,7 @@ class Service extends Base implements Repo {
         } catch (e) {
         }
         const t = a ? 1 : 2;
+        const u = !(await ns.load<Foo>());
     }
 }
 

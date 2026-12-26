@@ -111,85 +111,98 @@ export interface CallExtractionConfig {
  */
 export function extractCalls(rootNode: SgNode, fp: string, config: CallExtractionConfig, calls: RawCallSite[]): void {
     for (const m of rootNode.findAll('$CALLEE($$$ARGS)')) {
-        const calleeNode = m.getMatch('CALLEE');
-        const callee = calleeNode?.text();
-        if (!callee) {
+        extractCall(m, m.getMatch('CALLEE'), fp, config, calls);
+    }
+}
+
+/**
+ * Record one call site. {@link extractCalls} uses it for each pattern match;
+ * a language calls it directly for call shapes the pattern does not match.
+ */
+export function extractCall(
+    call: SgNode,
+    calleeNode: SgNode | null,
+    fp: string,
+    config: CallExtractionConfig,
+    calls: RawCallSite[],
+): void {
+    const callee = calleeNode?.text();
+    if (!callee) {
+        return;
+    }
+    if (config.skipCallee?.(callee)) {
+        return;
+    }
+
+    const callName = callee.includes('.') ? callee.split('.').pop()! : callee;
+
+    let resolveInClass: string | undefined;
+
+    // Check self-reference: callee must be exactly `prefix + methodName` (no further chaining)
+    for (const prefix of config.selfPrefixes) {
+        if (!callee.startsWith(prefix)) {
             continue;
         }
-        if (config.skipCallee?.(callee)) {
-            continue;
+        const rest = callee.substring(prefix.length);
+        if (rest.includes('.')) {
+            break; // chained access (e.g., this.field.method) — not a self call
         }
+        const classNode = config.findEnclosingClass(call);
+        resolveInClass = classNode?.field('name')?.text();
+        break;
+    }
 
-        const callName = callee.includes('.') ? callee.split('.').pop()! : callee;
-
-        let resolveInClass: string | undefined;
-
-        // Check self-reference: callee must be exactly `prefix + methodName` (no further chaining)
-        for (const prefix of config.selfPrefixes) {
-            if (!callee.startsWith(prefix)) {
+    // Check super-reference if no self match
+    if (!resolveInClass) {
+        for (const prefix of config.superPrefixes) {
+            const matches =
+                callee === prefix || (callee.startsWith(prefix) && !callee.substring(prefix.length).includes('.'));
+            if (!matches) {
                 continue;
             }
-            const rest = callee.substring(prefix.length);
-            if (rest.includes('.')) {
-                break; // chained access (e.g., this.field.method) — not a self call
+            const classNode = config.findEnclosingClass(call);
+            if (classNode && config.getParentClass) {
+                resolveInClass = config.getParentClass(classNode);
             }
-            const classNode = config.findEnclosingClass(m);
-            resolveInClass = classNode?.field('name')?.text();
             break;
         }
-
-        // Check super-reference if no self match
-        if (!resolveInClass) {
-            for (const prefix of config.superPrefixes) {
-                const matches =
-                    callee === prefix || (callee.startsWith(prefix) && !callee.substring(prefix.length).includes('.'));
-                if (!matches) {
-                    continue;
-                }
-                const classNode = config.findEnclosingClass(m);
-                if (classNode && config.getParentClass) {
-                    resolveInClass = config.getParentClass(classNode);
-                }
-                break;
-            }
-        }
-
-        const diField = resolveInClass ? undefined : config.extractDiField?.(callee);
-
-        // Column convention: end-of-callee text (≈ position of `(` in args).
-        // For `repo.find(1)` it's the col after `find`. For `repo.find(1).greet()`
-        // (the OUTER chained call) it's the col after `greet` — distinct from
-        // the inner `find` call. Without this, both calls share the receiver-
-        // start column and chained calls collide on receiver-type lookup.
-        const calleeEnd = calleeNode?.range().end;
-        const line = calleeEnd?.line ?? m.range().start.line;
-        const column = calleeEnd?.column ?? m.range().start.column;
-
-        // Chain detection: if the callee receives on another call (`x.a().b`
-        // — the callee of `b` is a member_expression whose object is the
-        // call to `a`), record the inner call's location so the resolver
-        // can pick up the chain in its second pass.
-        let chainedFromLine: number | undefined;
-        let chainedFromColumn: number | undefined;
-        if (calleeNode) {
-            const inner = findInnerCall(calleeNode);
-            if (inner) {
-                const innerCol = callColumn(inner);
-                chainedFromLine = innerCol.line;
-                chainedFromColumn = innerCol.column;
-            }
-        }
-
-        calls.push({
-            source: fp,
-            callName,
-            line,
-            column,
-            ...(resolveInClass ? { resolveInClass } : {}),
-            ...(diField ? { diField } : {}),
-            ...(chainedFromLine !== undefined ? { chainedFromLine, chainedFromColumn } : {}),
-        });
     }
+
+    const diField = resolveInClass ? undefined : config.extractDiField?.(callee);
+
+    // Column convention: end-of-callee text (≈ position of `(` in args).
+    // For `repo.find(1)` it's the col after `find`. For `repo.find(1).greet()`
+    // (the OUTER chained call) it's the col after `greet` — distinct from
+    // the inner `find` call. Without this, both calls share the receiver-
+    // start column and chained calls collide on receiver-type lookup.
+    const calleeEnd = calleeNode?.range().end;
+    const line = calleeEnd?.line ?? call.range().start.line;
+    const column = calleeEnd?.column ?? call.range().start.column;
+
+    // Chain detection: if the callee receives on another call (`x.a().b`
+    // — the callee of `b` is a member_expression whose object is the
+    // call to `a`), record the inner call's location so the resolver
+    // can pick up the chain in its second pass.
+    let chainedFromLine: number | undefined;
+    let chainedFromColumn: number | undefined;
+    if (calleeNode) {
+        const inner = findInnerCall(calleeNode);
+        if (inner) {
+            const innerCol = callColumn(inner);
+            chainedFromLine = innerCol.line;
+            chainedFromColumn = innerCol.column;
+        }
+    }
+
+    calls.push({
+        source: fp,
+        callName,
+        line,
+        column,
+        ...(resolveInClass ? { resolveInClass } : {}),
+        ...(diField ? { diField } : {}),
+        ...(chainedFromLine !== undefined ? { chainedFromLine, chainedFromColumn } : {}),
+    });
 }
 
 /**
